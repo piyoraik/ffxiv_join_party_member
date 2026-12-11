@@ -1,12 +1,13 @@
 import {
   buildLodestoneSearchUrl,
   fetchAchievementDetailsByCategory,
-  fetchTopCharacterResult
+  fetchTopCharacterResult,
+  type AchievementEntry
 } from "@piyoraik/ffxiv-lodestone-character-lookup";
 import type { PartyJoinEvent } from "./parser.js";
 import type { JoinPartyEnriched } from "./joinPartyText.js";
 import { fetchCharacterIdentity } from "./lodestone.js";
-import { groupHighEndClearsFromEntries } from "./lodestoneAchievements.js";
+import { groupAllClearsFromCategoryEntries, type AllClearGroups } from "./lodestoneAchievements.js";
 
 type VerifiedCharacter = {
   searchUrl: string;
@@ -50,32 +51,69 @@ async function fetchVerifiedTopCharacter(params: {
   return { searchUrl, characterUrl };
 }
 
-/**
- * Lodestone アチーブメント一覧から「絶/零式」の達成状況を抽出して、表示用の略称配列として返します。
- */
-async function fetchHighEndClears(characterUrl: string): Promise<{
-  status: "ok" | "private_or_unavailable" | "error";
-  ultimate: string[];
-  savage: string[];
-}> {
-  const result = await fetchAchievementDetailsByCategory(characterUrl, "raids", {
-    includeRequirements: false
-  });
-  if (result.status !== "ok") {
-    return {
-      status: result.status === "private" ? "private_or_unavailable" : "error",
-      ultimate: [],
-      savage: []
-    };
+async function fetchOptionalCategoryEntries(
+  characterUrl: string,
+  category: string
+): Promise<AchievementEntry[]> {
+  try {
+    const result = await fetchAchievementDetailsByCategory(characterUrl, category, {
+      includeRequirements: false
+    });
+    if (result.status !== "ok") return [];
+    return result.achievements[category] ?? [];
+  } catch {
+    return [];
   }
-
-  const entries = result.achievements.raids ?? [];
-  const grouped = groupHighEndClearsFromEntries(entries);
-  return { status: "ok", ultimate: grouped.ultimate, savage: grouped.savage };
 }
 
 /**
- * パーティ参加イベントを Lodestone 情報（URL/絶/零式）で拡張します。
+ * Lodestone アチーブメント一覧から全カテゴリ（絶/零式/滅/特殊フィールド/ダンジョン/バトル全般）の達成状況を抽出します。
+ *
+ * - まず `raids` を取得し、非公開/エラーなら残りカテゴリを叩かずに早期リターンします
+ * - 公開されている場合のみ残り 3 カテゴリを並列取得してレイテンシを抑えます
+ */
+async function fetchHighEndClears(characterUrl: string): Promise<
+  AllClearGroups & {
+    status: "ok" | "private_or_unavailable" | "error";
+  }
+> {
+  const empty: AllClearGroups = {
+    ultimate: [],
+    savage: [],
+    chaotic: [],
+    fieldOps: [],
+    dungeons: [],
+    battleGeneral: []
+  };
+
+  const raidsResult = await fetchAchievementDetailsByCategory(characterUrl, "raids", {
+    includeRequirements: false
+  });
+  if (raidsResult.status !== "ok") {
+    return {
+      status: raidsResult.status === "private" ? "private_or_unavailable" : "error",
+      ...empty
+    };
+  }
+
+  const [fieldOps, dungeons, battleGeneral] = await Promise.all([
+    fetchOptionalCategoryEntries(characterUrl, "field_ops"),
+    fetchOptionalCategoryEntries(characterUrl, "dungeons"),
+    fetchOptionalCategoryEntries(characterUrl, "battle_general")
+  ]);
+
+  const grouped = groupAllClearsFromCategoryEntries({
+    raids: raidsResult.achievements.raids ?? [],
+    fieldOps,
+    dungeons,
+    battleGeneral
+  });
+
+  return { status: "ok", ...grouped };
+}
+
+/**
+ * パーティ参加イベントを Lodestone 情報（URL/絶/零式/その他高難度）で拡張します。
  *
  * - 同姓同名対策として「キャラページの名前/ワールド」が一致した場合のみ出力対象にします
  * - Lodestone 側の取得に失敗しても通知処理自体は継続します
@@ -99,7 +137,11 @@ export async function enrichJoinPartyEventWithLodestone(event: PartyJoinEvent): 
         lodestoneCharacterUrl: verified.characterUrl,
         highEndStatus: clears.status,
         ultimateClearsShort: clears.ultimate,
-        savageClearsShort: clears.savage
+        savageClearsShort: clears.savage,
+        chaoticClearsShort: clears.chaotic,
+        fieldOpsClearsShort: clears.fieldOps,
+        dungeonClearsShort: clears.dungeons,
+        battleGeneralClearsShort: clears.battleGeneral
       };
     } catch {
       return {

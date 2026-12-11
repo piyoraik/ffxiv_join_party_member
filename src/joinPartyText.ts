@@ -9,6 +9,10 @@ export type JoinPartyEnriched = {
   highEndStatus?: HighEndStatus;
   ultimateClearsShort?: string[];
   savageClearsShort?: string[];
+  chaoticClearsShort?: string[];
+  fieldOpsClearsShort?: string[];
+  dungeonClearsShort?: string[];
+  battleGeneralClearsShort?: string[];
 };
 
 /**
@@ -44,12 +48,29 @@ function formatActor(event: PartyJoinEvent): string {
  */
 export function formatJoinPartyEventText(enriched: JoinPartyEnriched): string {
   const url = enriched.lodestoneCharacterUrl ?? enriched.lodestoneSearchUrl ?? "";
-  return [
+  const lines = [
     `参加者: ${formatActor(enriched.event)}`,
     `ロードストーン: ${url}`,
     `絶クリア: ${formatHighEndClears(enriched, "ultimate")}`,
     `零式クリア: ${formatHighEndClears(enriched, "savage")}`
-  ].join("\n");
+  ];
+
+  // 追加カテゴリ（滅/特殊フィールド/ダンジョン/バトル全般）は達成済みがある行のみ表示
+  if (enriched.highEndStatus === "ok") {
+    const extras: Array<[string, string[] | undefined]> = [
+      ["滅レイド", enriched.chaoticClearsShort],
+      ["特殊フィールド", enriched.fieldOpsClearsShort],
+      ["ダンジョン", enriched.dungeonClearsShort],
+      ["バトル全般", enriched.battleGeneralClearsShort]
+    ];
+    for (const [label, items] of extras) {
+      if (items && items.length > 0) {
+        lines.push(`${label}: ${items.join(" / ")}`);
+      }
+    }
+  }
+
+  return lines.join("\n");
 }
 
 /**
