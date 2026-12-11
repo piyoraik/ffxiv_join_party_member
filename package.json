@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "yarn@1.22.22",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -14,9 +14,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.758.0",
     "@aws-sdk/client-cloudwatch-logs": "^3.758.0",
+    "@aws-sdk/client-dynamodb": "^3.758.0",
     "@aws-sdk/lib-dynamodb": "^3.758.0",
+    "@piyoraik/ffxiv-lodestone-character-lookup": "^1.1.0",
     "cheerio": "^1.1.2"
   },
   "devDependencies": {

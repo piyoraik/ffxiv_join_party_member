@@ -49,7 +49,7 @@ Resources:
   JoinPartyNotifierFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
+      Runtime: nodejs22.x
       Architectures: [arm64]
       # 同時実行を抑止して、同一タイミングの二重処理（Lodestone/Discordの並列）を防ぎます。
       # 超過分は 429 (TooManyRequests) になり、送信側（Fluentd）のバッファ/リトライで後から処理されます。
@@ -90,7 +90,7 @@ Resources:
   LogRetentionManagerFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
+      Runtime: nodejs22.x
       Architectures: [arm64]
       MemorySize: 128
       Timeout: 30

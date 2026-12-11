@@ -1,13 +1,12 @@
+import {
+  buildLodestoneSearchUrl,
+  fetchAchievementDetailsByCategory,
+  fetchTopCharacterResult
+} from "@piyoraik/ffxiv-lodestone-character-lookup";
 import type { PartyJoinEvent } from "./parser.js";
 import type { JoinPartyEnriched } from "./joinPartyText.js";
-import { buildLodestoneSearchUrl, fetchCharacterIdentity, fetchTopCharacterUrl } from "./lodestone.js";
-import {
-  buildAchievementCategoryUrl,
-  fetchAchievementCategoryHtml,
-  getHighEndAchievementGroupMap,
-  getHighEndAchievementShortMap,
-  parseHighEndClearsFromAchievementHtml
-} from "./lodestoneAchievements.js";
+import { fetchCharacterIdentity } from "./lodestone.js";
+import { groupHighEndClearsFromEntries } from "./lodestoneAchievements.js";
 
 type VerifiedCharacter = {
   searchUrl: string;
@@ -38,8 +37,9 @@ async function fetchVerifiedTopCharacter(params: {
 }): Promise<VerifiedCharacter | undefined> {
   const searchUrl = buildLodestoneSearchUrl({ name: params.expectedName, world: params.expectedWorld });
 
-  const characterUrl = await fetchTopCharacterUrl(searchUrl);
-  if (!characterUrl) return undefined;
+  const searchResult = await fetchTopCharacterResult(searchUrl);
+  if (searchResult.status !== "ok" || !searchResult.characterUrl) return undefined;
+  const characterUrl = searchResult.characterUrl;
 
   const identity = await fetchCharacterIdentity(characterUrl);
   if (!identity) return undefined;
@@ -54,30 +54,24 @@ async function fetchVerifiedTopCharacter(params: {
  * Lodestone アチーブメント一覧から「絶/零式」の達成状況を抽出して、表示用の略称配列として返します。
  */
 async function fetchHighEndClears(characterUrl: string): Promise<{
-  status: "ok" | "private_or_unavailable";
+  status: "ok" | "private_or_unavailable" | "error";
   ultimate: string[];
   savage: string[];
 }> {
-  const achievementUrl = buildAchievementCategoryUrl(characterUrl);
-  if (!achievementUrl) return { status: "private_or_unavailable", ultimate: [], savage: [] };
-
-  const html = await fetchAchievementCategoryHtml(achievementUrl);
-  const parsed = parseHighEndClearsFromAchievementHtml(html);
-
-  const shortMap = getHighEndAchievementShortMap();
-  const groupMap = getHighEndAchievementGroupMap();
-
-  const ultimate: string[] = [];
-  const savage: string[] = [];
-
-  for (const name of parsed.clears) {
-    const short = shortMap.get(name) ?? name;
-    const group = groupMap.get(name);
-    if (group === "ultimate") ultimate.push(short);
-    if (group === "savage") savage.push(short);
+  const result = await fetchAchievementDetailsByCategory(characterUrl, "raids", {
+    includeRequirements: false
+  });
+  if (result.status !== "ok") {
+    return {
+      status: result.status === "private" ? "private_or_unavailable" : "error",
+      ultimate: [],
+      savage: []
+    };
   }
 
-  return { status: parsed.status, ultimate, savage };
+  const entries = result.achievements.raids ?? [];
+  const grouped = groupHighEndClearsFromEntries(entries);
+  return { status: "ok", ultimate: grouped.ultimate, savage: grouped.savage };
 }
 
 /**
