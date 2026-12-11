@@ -21,9 +21,11 @@ export const FIELD_OPS_ACHIEVEMENTS = [
   { name: "バルデシオンアーセナルの覇者：ランク1", short: "BA" },
   { name: "ボズヤの彗星", short: "ボズヤ彗星" },
   { name: "グンヒルド・ディルーブラムを完全制覇せし者：ランク1", short: "グンヒルド零式" },
+  { name: "グンヒルドの剣", short: "グンヒルドの剣" },
   { name: "力の塔を制覇せし者：ランク1", short: "力の塔" },
   { name: "魔の塔を制覇せし者：ランク1", short: "魔の塔(N)" },
-  { name: "魔の塔を完全制覇せし者：ランク1", short: "極魔の塔" }
+  { name: "魔の塔を完全制覇せし者：ランク1", short: "極魔の塔" },
+  { name: "サポートジョブキング", short: "サポジョブ全M" }
 ] as const;
 
 export const DUNGEON_ACHIEVEMENTS = [
@@ -46,6 +48,8 @@ export const BATTLE_GENERAL_ACHIEVEMENTS = [
   { name: "豪傑の青魔道士", short: "青魔豪傑(バハ/アレキ)" },
   { name: "大迷宮を極めし青魔道士", short: "青魔バハ" },
   { name: "機工城を極めし青魔道士", short: "青魔アレキ" },
+  { name: "次元の狭間を極めし青魔道士", short: "青魔オメガ" },
+  { name: "希望の園を極めし青魔道士", short: "青魔エデン" },
   { name: "闘獣練マスター", short: "闘獣練マスター" },
   { name: "闘獣練グランドマスター", short: "闘獣練GM" }
 ] as const;

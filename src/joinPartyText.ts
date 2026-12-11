@@ -2,8 +2,11 @@ import type { PartyJoinEvent } from "./parser.js";
 
 export type HighEndStatus = "ok" | "private_or_unavailable" | "error";
 
+export type LodestoneLookupStatus = "ok" | "not_found" | "error" | "skipped";
+
 export type JoinPartyEnriched = {
   event: PartyJoinEvent;
+  lodestoneLookupStatus?: LodestoneLookupStatus;
   lodestoneSearchUrl?: string;
   lodestoneCharacterUrl?: string;
   highEndStatus?: HighEndStatus;
@@ -47,13 +50,31 @@ function formatActor(event: PartyJoinEvent): string {
  * 1件の参加イベントを `ffxiv_ptfinder` 風のテキストブロックとして整形します。
  */
 export function formatJoinPartyEventText(enriched: JoinPartyEnriched): string {
-  const url = enriched.lodestoneCharacterUrl ?? enriched.lodestoneSearchUrl ?? "";
-  const lines = [
-    `参加者: ${formatActor(enriched.event)}`,
-    `ロードストーン: ${url}`,
-    `絶クリア: ${formatHighEndClears(enriched, "ultimate")}`,
-    `零式クリア: ${formatHighEndClears(enriched, "savage")}`
-  ];
+  const lines = [`参加者: ${formatActor(enriched.event)}`];
+
+  // Lodestone 検索が無効（ENABLE_LODESTONE=false）な場合は参加者行のみ
+  if (!enriched.lodestoneLookupStatus && !enriched.lodestoneCharacterUrl && !enriched.lodestoneSearchUrl) {
+    return lines.join("\n");
+  }
+
+  // キャラクターページが特定できなかった場合は理由と検索URLを分かりやすく表示
+  if (!enriched.lodestoneCharacterUrl) {
+    const statusLabel =
+      enriched.lodestoneLookupStatus === "error"
+        ? "取得エラー"
+        : enriched.lodestoneLookupStatus === "skipped"
+          ? "未検索（キャラ名/ワールド判定不可）"
+          : "見つかりませんでした（該当なし / 非公開）";
+    lines.push(`ロードストーン: ${statusLabel}`);
+    if (enriched.lodestoneSearchUrl) {
+      lines.push(`検索URL: ${enriched.lodestoneSearchUrl}`);
+    }
+    return lines.join("\n");
+  }
+
+  lines.push(`ロードストーン: ${enriched.lodestoneCharacterUrl}`);
+  lines.push(`絶クリア: ${formatHighEndClears(enriched, "ultimate")}`);
+  lines.push(`零式クリア: ${formatHighEndClears(enriched, "savage")}`);
 
   // 追加カテゴリ（滅/特殊フィールド/ダンジョン/バトル全般）は達成済みがある行のみ表示
   if (enriched.highEndStatus === "ok") {

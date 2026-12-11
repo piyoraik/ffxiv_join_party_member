@@ -574,10 +574,10 @@
     "@jridgewell/resolve-uri" "^3.0.3"
     "@jridgewell/sourcemap-codec" "^1.4.10"
 
-"@piyoraik/ffxiv-lodestone-character-lookup@^1.1.0":
-  version "1.1.0"
-  resolved "https://registry.yarnpkg.com/@piyoraik/ffxiv-lodestone-character-lookup/-/ffxiv-lodestone-character-lookup-1.1.0.tgz#3f21b3cbe068f7fe7cb105c5690ca8c32367d325"
-  integrity sha512-2rA77WleRQlSTVCx97LI4bwsj47+zh7FSWJE2q8LTd+HH99x57ex0jOH46OmadsFw9mEV2Kf80I3Yj/fGGE56w==
+"@piyoraik/ffxiv-lodestone-character-lookup@^1.1.1":
+  version "1.1.1"
+  resolved "https://registry.yarnpkg.com/@piyoraik/ffxiv-lodestone-character-lookup/-/ffxiv-lodestone-character-lookup-1.1.1.tgz#b607491fa9945acf6fb215ea75cb3cdef06d251d"
+  integrity sha512-UPuRBU1B9nY8zdg4nHVV4HizfrTyJuewSwGmuGo9Wu29aQ8n4DOOZyA2AFaRKAvGn0o+Vv3g4b6cEUUSjDQtcA==
   dependencies:
     axios "^1.7.9"
     cheerio "^1.1.2"

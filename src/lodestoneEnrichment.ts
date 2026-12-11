@@ -9,10 +9,10 @@ import type { JoinPartyEnriched } from "./joinPartyText.js";
 import { fetchCharacterIdentity } from "./lodestone.js";
 import { groupAllClearsFromCategoryEntries, type AllClearGroups } from "./lodestoneAchievements.js";
 
-type VerifiedCharacter = {
-  searchUrl: string;
-  characterUrl: string;
-};
+type VerifiedCharacterLookup =
+  | { status: "ok"; searchUrl: string; characterUrl: string }
+  | { status: "not_found"; searchUrl: string }
+  | { status: "error"; searchUrl: string };
 
 function buildExpectedIdentity(event: PartyJoinEvent): { name: string; world: string } | undefined {
   if (!event.familyName || !event.givenName || !event.worldName) return undefined;
@@ -23,32 +23,39 @@ function isSameIdentity(
   actual: { name: string; world: string },
   expected: { name: string; world: string }
 ): boolean {
-  return actual.name.trim() === expected.name && actual.world.trim().toLowerCase() === expected.world.toLowerCase();
+  const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  return norm(actual.name) === norm(expected.name) && actual.world.trim().toLowerCase() === expected.world.toLowerCase();
 }
 
 /**
- * Lodestone 検索結果の先頭キャラURLが「参加者本人」かどうかをキャラページHTMLから確認します。
- *
- * 同姓同名が存在するため、ワールドまで一致した場合のみ採用します。
- * 一致しない（または確認できない）場合は `undefined` を返します。
+ * Lodestone 検索結果一覧から「名前/ワールドが完全一致する参加者本人」のキャラURLを特定し、
+ * 念のためキャラページHTML上でも一致確認を行います。
  */
 async function fetchVerifiedTopCharacter(params: {
   expectedName: string;
   expectedWorld: string;
-}): Promise<VerifiedCharacter | undefined> {
+}): Promise<VerifiedCharacterLookup> {
   const searchUrl = buildLodestoneSearchUrl({ name: params.expectedName, world: params.expectedWorld });
 
-  const searchResult = await fetchTopCharacterResult(searchUrl);
-  if (searchResult.status !== "ok" || !searchResult.characterUrl) return undefined;
+  const searchResult = await fetchTopCharacterResult(searchUrl, {
+    name: params.expectedName,
+    world: params.expectedWorld
+  });
+  if (searchResult.status === "private") {
+    return { status: "not_found", searchUrl };
+  }
+  if (searchResult.status !== "ok" || !searchResult.characterUrl) {
+    return { status: "error", searchUrl };
+  }
   const characterUrl = searchResult.characterUrl;
 
   const identity = await fetchCharacterIdentity(characterUrl);
-  if (!identity) return undefined;
+  if (!identity) return { status: "not_found", searchUrl };
 
   const matched = isSameIdentity(identity, { name: params.expectedName, world: params.expectedWorld });
-  if (!matched) return undefined;
+  if (!matched) return { status: "not_found", searchUrl };
 
-  return { searchUrl, characterUrl };
+  return { status: "ok", searchUrl, characterUrl };
 }
 
 async function fetchOptionalCategoryEntries(
@@ -120,19 +127,30 @@ async function fetchHighEndClears(characterUrl: string): Promise<
  */
 export async function enrichJoinPartyEventWithLodestone(event: PartyJoinEvent): Promise<JoinPartyEnriched> {
   const expected = buildExpectedIdentity(event);
-  if (!expected) return { event };
+  if (!expected) {
+    return { event, lodestoneLookupStatus: "skipped" };
+  }
+
+  const fallbackSearchUrl = buildLodestoneSearchUrl({ name: expected.name, world: expected.world });
 
   try {
     const verified = await fetchVerifiedTopCharacter({
       expectedName: expected.name,
       expectedWorld: expected.world
     });
-    if (!verified) return { event };
+    if (verified.status !== "ok") {
+      return {
+        event,
+        lodestoneLookupStatus: verified.status,
+        lodestoneSearchUrl: verified.searchUrl
+      };
+    }
 
     try {
       const clears = await fetchHighEndClears(verified.characterUrl);
       return {
         event,
+        lodestoneLookupStatus: "ok",
         lodestoneSearchUrl: verified.searchUrl,
         lodestoneCharacterUrl: verified.characterUrl,
         highEndStatus: clears.status,
@@ -146,13 +164,18 @@ export async function enrichJoinPartyEventWithLodestone(event: PartyJoinEvent): 
     } catch {
       return {
         event,
+        lodestoneLookupStatus: "ok",
         lodestoneSearchUrl: verified.searchUrl,
         lodestoneCharacterUrl: verified.characterUrl,
         highEndStatus: "error"
       };
     }
   } catch {
-    return { event };
+    return {
+      event,
+      lodestoneLookupStatus: "error",
+      lodestoneSearchUrl: fallbackSearchUrl
+    };
   }
 }
 
