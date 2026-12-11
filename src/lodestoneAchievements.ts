@@ -17,31 +17,47 @@ export const HIGH_END_ACHIEVEMENTS = [
   { name: "暗闇の雲を晴らしし者", short: "滅暗闇の雲", group: "chaotic" }
 ] as const;
 
+export const SAVAGE_SERIES = [
+  {
+    label: "パンデモ",
+    tiers: [
+      { name: "万魔殿の辺獄を完全制覇せし者：ランク1", short: "辺獄" },
+      { name: "万魔殿の煉獄を完全制覇せし者：ランク1", short: "煉獄" },
+      { name: "万魔殿の天獄を完全制覇せし者：ランク1", short: "天獄" }
+    ]
+  },
+  {
+    label: "アルカディア",
+    tiers: [
+      { name: "アルカディアのライトヘビー級を完全制覇せし者：ランク1", short: "ライトヘビー" },
+      { name: "アルカディアのクルーザー級を完全制覇せし者：ランク1", short: "クルーザー" },
+      { name: "アルカディアのヘビー級を完全制覇せし者：ランク1", short: "ヘビー" }
+    ]
+  }
+] as const;
+
+export type SavageSeriesClear = {
+  series: string;
+  tiers: string[];
+};
+
 export const FIELD_OPS_ACHIEVEMENTS = [
   { name: "バルデシオンアーセナルの覇者：ランク1", short: "BA" },
   { name: "ボズヤの彗星", short: "ボズヤ彗星" },
   { name: "グンヒルド・ディルーブラムを完全制覇せし者：ランク1", short: "グンヒルド零式" },
   { name: "グンヒルドの剣", short: "グンヒルドの剣" },
   { name: "力の塔を制覇せし者：ランク1", short: "力の塔" },
-  { name: "魔の塔を制覇せし者：ランク1", short: "魔の塔(N)" },
   { name: "魔の塔を完全制覇せし者：ランク1", short: "極魔の塔" },
   { name: "サポートジョブキング", short: "サポジョブ全M" }
 ] as const;
 
 export const DUNGEON_ACHIEVEMENTS = [
-  { name: "孤独なる挑戦者：ランク3", short: "死者ソロ" },
-  { name: "孤高なる挑戦者：ランク2", short: "ミハシラソロ" },
-  { name: "崇高なる挑戦者：ランク2", short: "オルトソロ" },
-  { name: "至高なる挑戦者：ランク2", short: "ピルグリムソロ" },
-  { name: "死せる巡礼路の果てへ", short: "詩想エミネント(最大)" },
-  { name: "異聞奇譚の勇傑", short: "異聞零式コンプ" },
+  { name: "異聞奇譚の勇傑", short: "Epic Hero" },
   { name: "異聞シラディハ水道を完全制覇せし者", short: "異聞シラディハ零式" },
   { name: "異聞六根山を完全制覇せし者", short: "異聞六根山零式" },
   { name: "異聞アロアロ島を完全制覇せし者", short: "異聞アロアロ零式" },
   { name: "異聞商客物語を制覇せし者", short: "異聞商客物語" },
-  { name: "語り継がれし冒険譚：ランク3", short: "ID1万回" },
-  { name: "埋もれた財宝：ランク7", short: "財宝3万" },
-  { name: "ここ掘れワンワン：ランク2", short: "感知なし財宝100" }
+  { name: "死せる巡礼路の果てへ", short: "詩想エミネント(最大)" }
 ] as const;
 
 export const BATTLE_GENERAL_ACHIEVEMENTS = [
@@ -74,6 +90,7 @@ export function getHighEndAchievementGroupMap(): Map<HighEndAchievementName, Hig
 export type HighEndClearGroups = {
   ultimate: string[];
   savage: string[];
+  savageBySeries: SavageSeriesClear[];
   chaotic: string[];
 };
 
@@ -134,7 +151,15 @@ export function groupHighEndClearsFromEntries(entries: AchievementEntry[]): High
     else if (def.group === "chaotic") chaotic.push(def.short);
   }
 
-  return { ultimate, savage, chaotic };
+  const savageBySeries: SavageSeriesClear[] = [];
+  for (const series of SAVAGE_SERIES) {
+    const tiers = series.tiers.filter((t) => cleared.has(t.name)).map((t) => t.short);
+    if (tiers.length > 0) {
+      savageBySeries.push({ series: series.label, tiers });
+    }
+  }
+
+  return { ultimate, savage, savageBySeries, chaotic };
 }
 
 /**
@@ -150,13 +175,7 @@ export function groupAllClearsFromCategoryEntries(params: {
 
   const fieldOps = pickOrderedShorts(
     FIELD_OPS_ACHIEVEMENTS,
-    toClearedNameSet(params.fieldOps ?? []),
-    [
-      {
-        whenPresent: "魔の塔を完全制覇せし者：ランク1",
-        omit: ["魔の塔を制覇せし者：ランク1"]
-      }
-    ]
+    toClearedNameSet(params.fieldOps ?? [])
   );
 
   const dungeons = pickOrderedShorts(

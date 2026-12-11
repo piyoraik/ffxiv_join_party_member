@@ -1,4 +1,5 @@
 import type { PartyJoinEvent } from "./parser.js";
+import type { SavageSeriesClear } from "./lodestoneAchievements.js";
 
 export type HighEndStatus = "ok" | "private_or_unavailable" | "error";
 
@@ -12,6 +13,7 @@ export type JoinPartyEnriched = {
   highEndStatus?: HighEndStatus;
   ultimateClearsShort?: string[];
   savageClearsShort?: string[];
+  savageClearsBySeries?: SavageSeriesClear[];
   chaoticClearsShort?: string[];
   fieldOpsClearsShort?: string[];
   dungeonClearsShort?: string[];
@@ -74,7 +76,16 @@ export function formatJoinPartyEventText(enriched: JoinPartyEnriched): string {
 
   lines.push(`ロードストーン: ${enriched.lodestoneCharacterUrl}`);
   lines.push(`絶クリア: ${formatHighEndClears(enriched, "ultimate")}`);
-  lines.push(`零式クリア: ${formatHighEndClears(enriched, "savage")}`);
+
+  const savageBySeries = enriched.savageClearsBySeries;
+  if (enriched.highEndStatus === "ok" && savageBySeries && savageBySeries.length > 0) {
+    lines.push("零式クリア:");
+    for (const item of savageBySeries) {
+      lines.push(`  ${item.series}: ${item.tiers.join(" / ")}`);
+    }
+  } else {
+    lines.push(`零式クリア: ${formatHighEndClears(enriched, "savage")}`);
+  }
 
   // 追加カテゴリ（滅/特殊フィールド/ダンジョン/バトル全般）は達成済みがある行のみ表示
   if (enriched.highEndStatus === "ok") {

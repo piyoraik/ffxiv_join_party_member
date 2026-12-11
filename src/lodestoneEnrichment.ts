@@ -87,6 +87,7 @@ async function fetchHighEndClears(characterUrl: string): Promise<
   const empty: AllClearGroups = {
     ultimate: [],
     savage: [],
+    savageBySeries: [],
     chaotic: [],
     fieldOps: [],
     dungeons: [],
@@ -156,6 +157,7 @@ export async function enrichJoinPartyEventWithLodestone(event: PartyJoinEvent): 
         highEndStatus: clears.status,
         ultimateClearsShort: clears.ultimate,
         savageClearsShort: clears.savage,
+        savageClearsBySeries: clears.savageBySeries,
         chaoticClearsShort: clears.chaotic,
         fieldOpsClearsShort: clears.fieldOps,
         dungeonClearsShort: clears.dungeons,
